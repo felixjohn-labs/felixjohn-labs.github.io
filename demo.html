@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laser Mirror Puzzle — generated &amp; proven unique</title>
+<meta name="description" content="Interactive demo: procedurally generated laser-mirror levels, proven uniquely solvable by exhaustive search in your browser.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#0d1117;color:#e6edf3;line-height:1.55}
+main{max-width:640px;margin:0 auto;padding:40px 20px 56px}
+h1{font-size:1.6rem;margin:.2em 0}
+p{color:#b6c2cf}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:20px 0}
+.cell{aspect-ratio:1;background:#161b22;border:1px solid #2a3340;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,6vw,30px);color:#e6edf3}
+.cell.beam{background:#3a2f10;border-color:#8a6d1f}
+.cell.wall{background:#30363d;color:#8b949e}
+.cell.target{border-color:#3fb950;color:#3fb950}
+.cell.hit{background:#12351c;border-color:#3fb950}
+button.cell{cursor:pointer;font-family:inherit;padding:0}
+button.cell:hover{border-color:#58a6ff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.btn{background:#21262d;color:#e6edf3;border:1px solid #3a4452;border-radius:8px;padding:9px 16px;font-size:1rem;cursor:pointer}
+.btn:hover{border-color:#58a6ff}
+.btn.primary{background:#1f6feb;border-color:#1f6feb;color:#fff}
+#status{font-weight:600}
+#status.solved{color:#3fb950}
+#proof{background:#161b22;border:1px solid #2a3340;border-radius:10px;padding:14px 18px;display:none;white-space:pre-line;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem}
+footer{margin-top:36px;color:#8b949e;font-size:.9rem}
+a{color:#58a6ff}
+</style>
+</head>
+<body>
+<main>
+<h1>Laser Mirror Puzzle</h1>
+<p>Every level below is generated in your browser, then <strong>proven uniquely
+solvable</strong> by exhaustive search over all mirror orientations — the same
+verification approach used for 648 levels in an offline game suite.
+Click a mirror to flip it and steer the beam into the target ring.</p>
+<div class="row"><span id="status">Beam active</span><span id="seedlabel" style="color:#8b949e"></span></div>
+<div id="board" aria-label="Puzzle board"></div>
+<div class="row">
+<button class="btn primary" id="new">New level</button>
+<button class="btn" id="prove">Prove it</button>
+<button class="btn" id="show">Show solution</button>
+<button class="btn" id="reset">Reset mirrors</button>
+</div>
+<div id="proof"></div>
+<footer>Felix John · <a href="mailto:founder@felixjohn.top">founder@felixjohn.top</a> ·
+<a href="https://github.com/felixjohn-labs">github.com/felixjohn-labs</a> ·
+<a href="https://felixjohn.top/evidence.html">verification notes</a></footer>
+</main>
+<script>
+"use strict";
+const W=7,H=7,NM=6,NW=4;
+const STEP={N:[0,-1],E:[1,0],S:[0,1],W:[-1,0]};
+const REFLECT={"/":{N:"E",E:"N",S:"W",W:"S"},"\\":{N:"W",W:"N",S:"E",E:"S"}};
+const ARROW={N:"▲",E:"▶",S:"▼",W:"◀"};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const key=(x,y)=>x+","+y;
+function trace(level,orient){
+  const mirrors=new Map(level.mirrors.map((m,i)=>[key(m[0],m[1]),i]));
+  const walls=new Set(level.walls.map(w=>key(w[0],w[1])));
+  let[x,y]=level.emitter,dir=level.direction,bends=0;
+  const path=[],seen=new Set();
+  while(true){
+    const[dx,dy]=STEP[dir];x+=dx;y+=dy;
+    if(x<0||x>=W||y<0||y>=H)return{hit:false,path,bends,reason:"edge"};
+    if(walls.has(key(x,y)))return{hit:false,path,bends,reason:"wall"};
+    path.push([x,y]);
+    if(x===level.target[0]&&y===level.target[1])return{hit:true,path,bends,reason:"target"};
+    const state=key(x,y)+dir;
+    if(seen.has(state))return{hit:false,path,bends,reason:"loop"};
+    seen.add(state);
+    if(mirrors.has(key(x,y))){dir=REFLECT[orient[mirrors.get(key(x,y))]][dir];bends++;}
+  }
+}
+function solve(level){
+  let count=0,first=null,bends=null;
+  for(let mask=0;mask<(1<<NM);mask++){
+    const o=Array.from({length:NM},(_,i)=>(mask>>i&1)?"\\":"/");
+    const r=trace(level,o);
+    if(r.hit){count++;if(!first){first=o;bends=r.bends;}}
+  }
+  return{count,first,bends,states:1<<NM};
+}
+function candidate(rng){
+  const dirs=["N","E","S","W"],direction=dirs[Math.floor(rng()*4)];
+  let[dx,dy]=STEP[direction];
+  let x=dx>0?0:dx<0?W-1:Math.floor(rng()*W);
+  let y=dy>0?0:dy<0?H-1:Math.floor(rng()*H);
+  const emitter=[x,y],used=new Set([key(x,y)]),stops=[];
+  for(let i=0;i<=NM;i++){
+    const choices=[];
+    for(const sign of(i===0?[1]:[1,-1])){
+      for(let d=sign;;d+=sign){
+        const nx=x+dx*d,ny=y+dy*d;
+        if(nx<0||nx>=W||ny<0||ny>=H)break;
+        if(key(nx,ny)===key(emitter[0],emitter[1]))break;
+        if(stops.some(s=>s[0]===nx&&s[1]===ny))break;
+        if(!used.has(key(nx,ny)))choices.push(d);
+      }
+    }
+    if(!choices.length)return null;
+    const dist=choices[Math.floor(rng()*choices.length)],sign=Math.sign(dist);
+    for(let s=0;s<Math.abs(dist);s++){x+=dx*sign;y+=dy*sign;used.add(key(x,y));}
+    stops.push([x,y]);[dx,dy]=[dy,dx];
+  }
+  const target=stops.pop();
+  const mirrors=stops.slice();
+  for(let i=mirrors.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[mirrors[i],mirrors[j]]=[mirrors[j],mirrors[i]];}
+  const free=[];
+  for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)if(!used.has(key(xx,yy)))free.push([xx,yy]);
+  if(free.length<NW)return null;
+  const walls=[];
+  for(let i=0;i<NW;i++)walls.push(free.splice(Math.floor(rng()*free.length),1)[0]);
+  return{emitter,direction,target,walls,mirrors};
+}
+function generate(seed){
+  const rng=mulberry32(seed);
+  for(let attempt=1;attempt<=2000;attempt++){
+    const level=candidate(rng);
+    if(!level)continue;
+    const proof=solve(level);
+    if(proof.count===1)return{level,proof,attempts:attempt};
+  }
+  throw new Error("no level found");
+}
+let seed=1,level,proof,attempts,orient,initial;
+const board=document.getElementById("board"),statusEl=document.getElementById("status"),
+      proofEl=document.getElementById("proof"),seedEl=document.getElementById("seedlabel");
+function load(s){
+  seed=s;({level,proof,attempts}=generate(seed));
+  const rng=mulberry32(seed*7919+13);
+  do{orient=Array.from({length:NM},()=>rng()<0.5?"/":"\\");}while(trace(level,orient).hit);
+  initial=orient.slice();
+  proofEl.style.display="none";seedEl.textContent="seed "+seed;
+  render();
+}
+function render(){
+  const r=trace(level,orient);
+  const beam=new Set(r.path.map(p=>key(p[0],p[1])));
+  const mirrorAt=new Map(level.mirrors.map((m,i)=>[key(m[0],m[1]),i]));
+  const wallAt=new Set(level.walls.map(w=>key(w[0],w[1])));
+  board.innerHTML="";
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const k=key(x,y);let el;
+    if(mirrorAt.has(k)){
+      el=document.createElement("button");
+      el.className="cell";el.textContent=orient[mirrorAt.get(k)];
+      el.setAttribute("aria-label","Mirror at "+x+","+y+", flip");
+      el.onclick=()=>{const i=mirrorAt.get(k);orient[i]=orient[i]==="/"? "\\":"/";render();};
+    }else{
+      el=document.createElement("div");el.className="cell";
+      if(x===level.emitter[0]&&y===level.emitter[1])el.textContent=ARROW[level.direction];
+      else if(x===level.target[0]&&y===level.target[1]){el.textContent="◎";el.classList.add("target");if(r.hit)el.classList.add("hit");}
+      else if(wallAt.has(k)){el.textContent="▦";el.classList.add("wall");}
+    }
+    if(beam.has(k))el.classList.add("beam");
+    board.appendChild(el);
+  }
+  statusEl.textContent=r.hit?"Solved — beam reaches the target.":"Beam active ("+r.reason+")";
+  statusEl.className=r.hit?"solved":"";
+}
+document.getElementById("new").onclick=()=>load(seed+1);
+document.getElementById("reset").onclick=()=>{orient=initial.slice();render();};
+document.getElementById("show").onclick=()=>{orient=proof.first.slice();render();};
+document.getElementById("prove").onclick=()=>{
+  const p=solve(level);
+  proofEl.style.display="block";
+  proofEl.textContent=
+    "Exhaustive search over all mirror orientations\n"+
+    "states checked : "+p.states+"\n"+
+    "solutions      : "+p.count+"\n"+
+    "unique         : "+(p.count===1?"yes":"no")+"\n"+
+    "solution bends : "+p.bends+"\n"+
+    "generation     : seed "+seed+", accepted after "+attempts+" attempt(s)";
+};
+load(1);
+</script>
+</body>
+</html>
