@@ -3,180 +3,1896 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1117">
 <title>Laser Mirror Puzzle — generated &amp; proven unique</title>
-<meta name="description" content="Interactive demo: procedurally generated laser-mirror levels, proven uniquely solvable by exhaustive search in your browser.">
+<meta name="description" content="Generate laser-mirror puzzles, prove uniqueness by exhaustive search, and verify imported levels entirely in your browser.">
 <style>
-:root{color-scheme:dark}
+:root{
+  color-scheme:dark;
+  --bg:#0d1117;
+  --panel:#161b22;
+  --raised:#21262d;
+  --border:#2a3340;
+  --text:#e6edf3;
+  --muted:#a6b3c2;
+  --blue:#58a6ff;
+  --green:#56d364;
+  --gold:#f2cc60;
+  --red:#ff9090;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#0d1117;color:#e6edf3;line-height:1.55}
-main{max-width:640px;margin:0 auto;padding:40px 20px 56px}
-h1{font-size:1.6rem;margin:.2em 0}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.55;
+}
+main{max-width:1060px;margin:0 auto;padding:40px 24px 48px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(1.65rem,4vw,2.25rem);line-height:1.2;letter-spacing:-.035em}
+h2{font-size:1.08rem;letter-spacing:-.015em}
 p{color:#b6c2cf}
-#board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:20px 0}
-.cell{aspect-ratio:1;background:#161b22;border:1px solid #2a3340;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,6vw,30px);color:#e6edf3}
+strong{color:var(--text)}
+a{color:var(--blue);text-underline-offset:3px}
+a:hover{color:#90c8ff}
+button,input,select,textarea{font:inherit}
+button,input,select,textarea,a{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+[hidden]{display:none!important}
+code,.mono{font-family:var(--mono);font-size:.92em}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.small{font-size:.87rem}
+header{margin-bottom:26px}
+.eyebrow{
+  display:flex;align-items:center;gap:9px;
+  color:var(--blue);font:600 .76rem var(--mono);
+  letter-spacing:.1em;text-transform:uppercase;margin-bottom:13px;
+}
+.eyebrow::before{content:"";width:20px;height:2px;background:var(--blue)}
+.title-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.badge{
+  display:inline-flex;gap:6px;align-items:center;
+  padding:5px 10px;border:1px solid #285b34;border-radius:20px;
+  color:var(--green);background:#122b1b;font-size:.8rem;font-weight:600;
+}
+header p{max-width:890px;margin-top:13px;font-size:.97rem}
+.workspace{
+  display:grid;
+  grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);
+  gap:20px;align-items:start;
+}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px}
+.sidebar{display:grid;gap:16px;min-width:0}
+.board-panel{min-width:0}
+.board-heading{gap:6px;margin-bottom:6px}
+#seedlabel{font-size:.98rem;font-weight:650;overflow-wrap:anywhere}
+#dimensions{font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.instruction{font-size:.9rem}
+.board-scroll{overflow:auto;padding:6px;margin:15px -6px 10px}
+#surface{
+  --gap:4px;
+  position:relative;isolation:isolate;
+  width:100%;margin:0 auto;
+}
+#board{display:grid;gap:var(--gap);container-type:inline-size}
+.cell{
+  position:relative;display:flex;align-items:center;justify-content:center;
+  min-width:0;min-height:0;aspect-ratio:1;
+  border:1px solid #303b49;border-radius:9px;background:#0d131b;
+  color:var(--text);font-size:clamp(14px,4vw,32px);line-height:1;
+  user-select:none;
+}
+@supports (font-size:1cqw){
+  .cell{font-size:clamp(13px,calc(56cqw / var(--cols)),38px)}
+}
+.cell span{position:relative;z-index:2;line-height:1}
 .cell.beam{background:#3a2f10;border-color:#8a6d1f}
-.cell.wall{background:#30363d;color:#8b949e}
-.cell.target{border-color:#3fb950;color:#3fb950}
-.cell.hit{background:#12351c;border-color:#3fb950}
-button.cell{cursor:pointer;font-family:inherit;padding:0}
-button.cell:hover{border-color:#58a6ff}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
-.btn{background:#21262d;color:#e6edf3;border:1px solid #3a4452;border-radius:8px;padding:9px 16px;font-size:1rem;cursor:pointer}
-.btn:hover{border-color:#58a6ff}
-.btn.primary{background:#1f6feb;border-color:#1f6feb;color:#fff}
-#status{font-weight:600}
-#status.solved{color:#3fb950}
-#proof{background:#161b22;border:1px solid #2a3340;border-radius:10px;padding:14px 18px;display:none;white-space:pre-line;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92rem}
-footer{margin-top:36px;color:#8b949e;font-size:.9rem}
-a{color:#58a6ff}
+.cell.wall{
+  background:repeating-linear-gradient(135deg,#30363d 0 5px,#28303a 5px 10px);
+  border-color:#424b56;color:#9da7b3;
+}
+.cell.emitter{color:var(--gold);background:#332b14;border-color:#9a7c2d}
+.cell.target{border:2px solid #3fb950;color:var(--green);background:#10261b}
+.cell.target span{background:inherit;border-radius:50%}
+.cell.hit{background:#123f23;border-color:var(--green);box-shadow:inset 0 0 14px #3fb95035}
+button.cell{
+  cursor:pointer;padding:0;font-family:var(--mono);font-weight:700;
+  color:#c7e4ff;background-color:#1c2939;border-color:#40536d;
+  touch-action:manipulation;
+}
+button.cell.beam{background-color:#403515;border-color:#9a7c2d;color:#fff3c4}
+button.cell:hover{background-color:#263d56;border-color:var(--blue)}
+button.cell:focus-visible{z-index:4;outline-offset:1px}
+button.cell.hint{
+  background-color:#213c5e;border-color:#8dccff;
+  box-shadow:inset 0 0 0 2px #58a6ff,0 0 12px #58a6ff55;
+  color:#fff;
+}
+#ray{
+  position:absolute;z-index:1;pointer-events:none;overflow:visible;
+  top:calc(var(--gap) / -2);left:calc(var(--gap) / -2);
+  width:calc(100% + var(--gap));height:calc(100% + var(--gap));
+}
+#rayLine{
+  fill:none;stroke:var(--gold);stroke-width:3;
+  stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;
+}
+#surface.solved #rayLine{stroke:var(--green)}
+#surface.solved .cell.beam:not(.target){background-color:#17351f;border-color:#377b45}
+#surface.solved button.cell.beam{color:#c9f9d1}
+#status{min-height:3.35em;font-size:.93rem;overflow-wrap:anywhere}
+#beamState{display:block;font-weight:600}
+#status.solved #beamState{color:var(--green)}
+#message{display:block;color:var(--muted);font-size:.88rem}
+#message.error{color:var(--red)}
+#message.hint-message{color:#8dccff}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--raised);color:var(--text);
+  border:1px solid #3a4452;border-radius:8px;padding:9px 14px;
+  min-height:42px;font-size:.92rem;font-weight:550;line-height:1.35;
+  cursor:pointer;touch-action:manipulation;
+}
+.btn:hover:not(:disabled){border-color:var(--blue);background:#2a3441}
+.btn.primary{background:#1f6feb;border-color:#388bfd;color:#fff}
+.btn.primary:hover:not(:disabled){background:#285fc4;border-color:#79b8ff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.full{width:100%}
+.play-actions{margin-top:12px}
+.play-actions .btn{flex:1 1 auto}
+#hint{color:#a5d3ff;border-color:#365b84}
+label,.field-label{display:block;font-size:.87rem;font-weight:550;color:#c6d1de}
+input:not([type=file]),select,textarea{
+  width:100%;min-width:0;border:1px solid #3a4452;border-radius:8px;
+  background:var(--bg);color:var(--text);padding:9px 11px;
+}
+select{cursor:pointer}
+input:not([type=file]),select{min-height:42px}
+input[type=file]{max-width:100%;font-size:.85rem;color:var(--muted)}
+input::file-selector-button{
+  border:1px solid #3a4452;border-radius:7px;background:var(--raised);color:var(--text);
+  padding:8px 12px;margin-right:10px;cursor:pointer;
+}
+input::file-selector-button:hover{border-color:var(--blue)}
+.field{margin-top:14px}
+.field label{margin-bottom:5px}
+.seed-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#seed{font-family:var(--mono);font-size:.94rem}
+#new,#back{margin-top:15px}
+#packLabel{margin-top:12px;overflow-wrap:anywhere;font-size:.9rem}
+#packPosition{font-weight:600;font-size:.9rem;text-align:center}
+.pack-nav{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:15px}
+.score-line{display:flex;align-items:baseline;gap:12px;margin:10px 0 4px;flex-wrap:wrap}
+#score{font-weight:650;font-size:2.1rem;line-height:1.2;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#band{color:var(--blue);font-weight:600;text-transform:capitalize}
+#difficultyNote{font-size:.81rem;color:var(--muted)}
+.metrics{margin:15px 0 0;display:grid;gap:0;font-size:.9rem}
+.metrics div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border)}
+.metrics dt{color:#b6c2cf}
+.metrics dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.verification{padding-top:14px;border-top:1px solid var(--border);margin-top:4px}
+#verificationResult{font-size:.9rem;font-weight:600;color:var(--gold)}
+#verificationResult.unique{color:var(--green)}
+#verificationResult.none{color:var(--red)}
+#proof{
+  background:var(--bg);border:1px solid var(--border);border-radius:9px;
+  padding:13px;margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;
+  font: .82rem/1.7 var(--mono);color:#c6d5e5;
+}
+.transfer{margin-top:20px}
+.transfer h2{margin-bottom:8px}
+.transfer p{font-size:.9rem;margin-top:6px}
+.transfer .warning{color:#dfc27d}
+.transfer-label{margin:16px 0 7px}
+textarea{
+  display:block;resize:vertical;min-height:145px;
+  font: .88rem/1.55 var(--mono);tab-size:2;
+}
+textarea::placeholder{color:#8290a1}
+.file-row{margin-top:12px;gap:12px}
+.transfer-actions{margin-top:15px}
+#importResult{margin-top:12px;color:#b7d7ff;font-size:.9rem;overflow-wrap:anywhere}
+#importResult:empty{margin:0}
+#importErrors{
+  color:var(--red);font-size:.87rem;max-height:210px;overflow:auto;
+  margin:8px 0 0;padding-left:22px;overflow-wrap:anywhere;
+}
+#importErrors:empty{display:none}
+footer{
+  display:flex;gap:7px 16px;flex-wrap:wrap;
+  margin-top:28px;padding-top:20px;border-top:1px solid var(--border);
+  color:var(--muted);font-size:.88rem;
+}
+@media(max-width:780px){
+  main{max-width:620px;padding:28px 16px 36px}
+  .workspace{grid-template-columns:minmax(0,1fr);gap:16px}
+  .sidebar{display:contents}
+  .controls{grid-row:1}
+  .board-panel{grid-row:2}
+  .difficulty{grid-row:3}
+  .generator-fields{display:grid;grid-template-columns:1fr 1.2fr;gap:12px}
+  .panel{padding:16px}
+  .transfer{margin-top:16px}
+  header{margin-bottom:20px}
+}
+@media(max-width:460px){
+  main{padding:22px 12px 30px}
+  .panel{padding:14px}
+  .generator-fields{display:block}
+  .btn{padding:9px 11px;font-size:.87rem}
+  .play-actions,.transfer-actions{gap:7px}
+  .cell{border-radius:6px}
+  #surface{--gap:3px}
+  .title-row{gap:10px}
+  .transfer-actions .btn{flex:1 1 auto}
+  footer{flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
 </style>
 </head>
 <body>
 <main>
-<h1>Laser Mirror Puzzle</h1>
-<p>Every level below is generated in your browser, then <strong>proven uniquely
-solvable</strong> by exhaustive search over all mirror orientations — the same search-based verification approach used to check solvability across 648 levels in an offline game suite; this demo additionally proves uniqueness.
-Click a mirror to flip it and steer the beam into the target ring.</p>
-<div class="row"><span id="status">Beam active</span><span id="seedlabel" style="color:#8b949e"></span></div>
-<div id="board" aria-label="Puzzle board"></div>
-<div class="row">
-<button class="btn primary" id="new">New level</button>
-<button class="btn" id="prove">Prove it</button>
-<button class="btn" id="show">Show solution</button>
-<button class="btn" id="reset">Reset mirrors</button>
+<header>
+  <div class="eyebrow">Puzzle Verifier</div>
+  <div class="title-row">
+    <h1>Laser Mirror Puzzle</h1>
+    <span class="badge" id="badge"><span aria-hidden="true">✓</span> Generated + proven unique</span>
+  </div>
+  <p>Every generated puzzle is <strong>proven uniquely solvable</strong> here in your browser
+  by checking every mirror configuration. All <strong>648 levels</strong> in the offline
+  game suite we're building have been machine-verified solvable. This demo additionally
+  proves uniqueness for its generated levels.</p>
+</header>
+
+<div class="workspace">
+  <section class="panel board-panel" aria-label="Play puzzle">
+    <div class="row between board-heading">
+      <span id="seedlabel">Generated</span>
+      <span id="dimensions"></span>
+    </div>
+    <p class="instruction" id="instructions">Flip the mirrors to steer the beam into the green target ring.</p>
+    <div class="board-scroll">
+      <div id="surface">
+        <div id="board" role="group" aria-label="Puzzle board" aria-describedby="instructions"></div>
+        <svg id="ray" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+          <polyline id="rayLine" points=""></polyline>
+        </svg>
+      </div>
+    </div>
+    <div id="status" role="status" aria-live="polite" aria-atomic="true">
+      <span id="beamState">Preparing puzzle…</span>
+      <span id="message"></span>
+    </div>
+    <div class="row play-actions">
+      <button class="btn" type="button" id="hint">Hint</button>
+      <button class="btn" type="button" id="show">Show solution</button>
+      <button class="btn" type="button" id="reset">Reset mirrors</button>
+    </div>
+  </section>
+
+  <aside class="sidebar" aria-label="Level controls and analysis">
+    <section class="panel controls" aria-label="Level controls">
+      <div id="generatedControls">
+        <h2>Level generator</h2>
+        <form id="seedForm" novalidate>
+          <div class="generator-fields">
+            <div class="field">
+              <label for="preset">Difficulty preset</label>
+              <select id="preset"></select>
+            </div>
+            <div class="field">
+              <label for="seed">Seed</label>
+              <div class="seed-row">
+                <input id="seed" type="text" inputmode="numeric" value="1"
+                       autocomplete="off" spellcheck="false" aria-label="Generation seed">
+                <button class="btn" type="submit" id="loadSeed">Load seed</button>
+              </div>
+            </div>
+          </div>
+          <button class="btn primary full" type="button" id="new">New level</button>
+        </form>
+      </div>
+      <div id="importedControls" hidden>
+        <h2>Imported levels</h2>
+        <p id="packLabel" class="muted"></p>
+        <div class="pack-nav">
+          <button class="btn" type="button" id="prev" aria-label="Previous imported level">Prev</button>
+          <span id="packPosition" aria-live="polite"></span>
+          <button class="btn" type="button" id="next" aria-label="Next imported level">Next</button>
+        </div>
+        <button class="btn full" type="button" id="back">Back to generated</button>
+      </div>
+    </section>
+
+    <section class="panel difficulty" aria-labelledby="difficultyHeading">
+      <h2 id="difficultyHeading">Difficulty</h2>
+      <div class="score-line">
+        <span id="score" aria-label="Difficulty score">—</span>
+        <span id="band"></span>
+      </div>
+      <p id="difficultyNote">Structural heuristic, not human-calibrated.</p>
+      <dl class="metrics">
+        <div><dt>Near misses</dt><dd id="nearMisses">—</dd></div>
+        <div><dt>Solution path length</dt><dd id="pathLength">—</dd></div>
+        <div><dt>Bends</dt><dd id="bends">—</dd></div>
+        <div><dt>States checked</dt><dd id="statesChecked">—</dd></div>
+      </dl>
+      <div class="row between verification">
+        <span id="verificationResult">Checking…</span>
+        <button class="btn" type="button" id="prove" aria-expanded="false" aria-controls="proof">Prove it</button>
+      </div>
+      <pre id="proof" hidden></pre>
+    </section>
+  </aside>
 </div>
-<div id="proof"></div>
-<footer>Felix John · <a href="mailto:founder@felixjohn.top">founder@felixjohn.top</a> ·
-<a href="https://github.com/felixjohn-labs">github.com/felixjohn-labs</a> ·
-<a href="https://felixjohn.top/evidence.html">verification notes</a></footer>
+
+<section class="panel transfer" aria-labelledby="transferHeading">
+  <h2 id="transferHeading">Import &amp; export</h2>
+  <p>Paste a single ASCII or JSON level, an ASCII pack separated by <code>===</code>
+  lines, a JSON array, or a JSONL pack. You can also open a local file and select Import.
+  Up to 200 levels per import.</p>
+  <p class="warning" id="importWarning">Stored proof and difficulty are ignored and recomputed
+  in your browser. Proving levels with more than 12 mirrors may take a moment.</p>
+  <p>ASCII exports include your current mirror orientations. JSON exports contain the bare level.</p>
+  <div class="row between transfer-label">
+    <label for="importText">Level or pack text</label>
+    <span class="small muted">Processed locally · no uploads</span>
+  </div>
+  <textarea id="importText" rows="7" spellcheck="false" autocomplete="off"
+            autocapitalize="off" aria-describedby="importWarning"
+            placeholder="Paste ASCII, JSON or JSONL here…"></textarea>
+  <div class="row file-row">
+    <label for="importFile">Open file</label>
+    <input type="file" id="importFile" accept=".txt,.ascii,.json,.jsonl,.ndjson,text/plain,application/json">
+  </div>
+  <div class="row transfer-actions">
+    <button class="btn primary" type="button" id="importBtn">Import</button>
+    <button class="btn" type="button" id="exportAscii">Export ASCII</button>
+    <button class="btn" type="button" id="exportJson">Export JSON</button>
+  </div>
+  <div id="importResult" role="status" aria-live="polite"></div>
+  <ul id="importErrors" aria-label="Import errors"></ul>
+</section>
+
+<footer>
+  <span>Felix Fortuna</span>
+  <a href="mailto:founder@felixjohn.top">founder@felixjohn.top</a>
+  <a href="https://github.com/felixjohn-labs">github.com/felixjohn-labs</a>
+  <a href="https://felixjohn.top/evidence.html">Verification evidence ↗</a>
+</footer>
 </main>
+
 <script>
 "use strict";
-const W=7,H=7,NM=6,NW=4;
-const STEP={N:[0,-1],E:[1,0],S:[0,1],W:[-1,0]};
-const REFLECT={"/":{N:"E",E:"N",S:"W",W:"S"},"\\":{N:"W",W:"N",S:"E",E:"S"}};
-const ARROW={N:"▲",E:"▶",S:"▼",W:"◀"};
-function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const key=(x,y)=>x+","+y;
-function trace(level,orient){
-  const mirrors=new Map(level.mirrors.map((m,i)=>[key(m[0],m[1]),i]));
-  const walls=new Set(level.walls.map(w=>key(w[0],w[1])));
-  let[x,y]=level.emitter,dir=level.direction,bends=0;
-  const path=[],seen=new Set();
-  while(true){
-    const[dx,dy]=STEP[dir];x+=dx;y+=dy;
-    if(x<0||x>=W||y<0||y>=H)return{hit:false,path,bends,reason:"edge"};
-    if(walls.has(key(x,y)))return{hit:false,path,bends,reason:"wall"};
-    path.push([x,y]);
-    if(x===level.target[0]&&y===level.target[1])return{hit:true,path,bends,reason:"target"};
-    const state=key(x,y)+dir;
-    if(seen.has(state))return{hit:false,path,bends,reason:"loop"};
-    seen.add(state);
-    if(mirrors.has(key(x,y))){dir=REFLECT[orient[mirrors.get(key(x,y))]][dir];bends++;}
+const PRESETS = {
+  easy:   { label: "Easy",   width: 6, height: 6, mirrors: 4,  walls: 3, minBends: 2 },
+  medium: { label: "Medium", width: 7, height: 7, mirrors: 6,  walls: 4, minBends: 2 },
+  hard:   { label: "Hard",   width: 8, height: 8, mirrors: 8,  walls: 5, minBends: 3 },
+  expert: { label: "Expert", width: 9, height: 9, mirrors: 10, walls: 6, minBends: 3 }
+};
+
+const MAX_MIRRORS = 18;
+const MAX_DIMENSION = 20;
+const MAX_IMPORT_LEVELS = 200;
+const MAX_ATTEMPTS = 2000;
+const DIRECTIONS = ["N", "E", "S", "W"];
+const ARROWS = ["^", ">", "v", "<"];
+const DX = [0, 1, 0, -1];
+const DY = [-1, 0, 1, 0];
+const BANDS = ["easy", "medium", "hard", "expert"];
+const LEVEL_FIELDS = ["width", "height", "emitter", "direction", "target", "walls", "mirrors"];
+const ASCII_VERSION = "; puzzle-verifier ascii v1";
+const DECIMAL_PAIR = /^(0|[1-9][0-9]*),(0|[1-9][0-9]*)$/;
+const JSON_SPACE = /^[ \t\r\n]*$/;
+
+function mulberry32(a) {
+  a = a >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function key(x, y) {
+  return `${x},${y}`;
+}
+
+function own(obj, name) {
+  return Object.prototype.hasOwnProperty.call(obj, name);
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validDimension(n) {
+  return Number.isInteger(n) && n >= 1 && n <= MAX_DIMENSION;
+}
+
+// Validation is deliberately independent of solvability and stored proof metadata.
+function validateLevelData(data) {
+  const errors = [];
+  const fail = message => ({ level: null, errors: [message] });
+
+  if (!isRecord(data)) return fail("Expected a level object or a level wrapper.");
+  if (own(data, "level")) {
+    if (LEVEL_FIELDS.some(field => own(data, field))) {
+      return fail("Ambiguous wrapper: level cannot coexist with bare level fields.");
+    }
+    data = data.level;
+    if (!isRecord(data)) return fail("The wrapper's level must be an object.");
+  }
+
+  for (const field of LEVEL_FIELDS) {
+    if (!own(data, field)) errors.push(`Missing field: ${field}.`);
+  }
+  for (const field of Object.keys(data)) {
+    if (!LEVEL_FIELDS.includes(field)) errors.push(`Unknown level field: ${field}.`);
+  }
+
+  const { width, height, direction } = data;
+  if (!validDimension(width)) errors.push(`width must be an integer from 1 to ${MAX_DIMENSION}.`);
+  if (!validDimension(height)) errors.push(`height must be an integer from 1 to ${MAX_DIMENSION}.`);
+  if (!DIRECTIONS.includes(direction)) errors.push("direction must be N, E, S or W.");
+
+  const occupied = new Map();
+  function coordinate(value, name) {
+    if (!Array.isArray(value) || value.length !== 2 ||
+        !Number.isInteger(value[0]) || !Number.isInteger(value[1])) {
+      errors.push(`${name} must be an integer coordinate [x,y].`);
+      return null;
+    }
+    const [x, y] = value;
+    if (x < 0 || y < 0 || x >= width || y >= height ||
+        x >= MAX_DIMENSION || y >= MAX_DIMENSION) {
+      errors.push(`${name} is out of bounds: ${key(x, y)}.`);
+      return null;
+    }
+    const id = key(x, y);
+    if (occupied.has(id)) {
+      errors.push(`${name} overlaps or duplicates ${occupied.get(id)} at ${id}.`);
+    } else {
+      occupied.set(id, name);
+    }
+    return [x, y];
+  }
+
+  function coordinates(name, limit) {
+    const values = data[name];
+    if (!Array.isArray(values)) {
+      errors.push(`${name} must be an array of coordinates.`);
+      return [];
+    }
+    if (values.length > limit) {
+      errors.push(`Too many ${name}: ${values.length}; maximum is ${limit}.`);
+      return [];
+    }
+    const result = [];
+    for (let i = 0; i < values.length; i++) {
+      result.push(coordinate(values[i], `${name}[${i}]`));
+    }
+    return result;
+  }
+
+  const emitter = coordinate(data.emitter, "emitter");
+  const target = coordinate(data.target, "target");
+  const maxWalls = validDimension(width) && validDimension(height)
+    ? Math.max(0, width * height - 2) : MAX_DIMENSION ** 2;
+  const walls = coordinates("walls", maxWalls);
+  const mirrors = coordinates("mirrors", MAX_MIRRORS);
+  const level = errors.length ? null : { width, height, emitter, direction, target, walls, mirrors };
+  return { level, errors };
+}
+
+function checkedLevel(data) {
+  const result = validateLevelData(data);
+  if (result.errors.length) throw new TypeError(result.errors.join(" "));
+  return result.level;
+}
+
+function checkOrientations(orient, n) {
+  if (!Array.isArray(orient) && typeof orient !== "string") {
+    throw new TypeError("Orientations must be an ordered sequence.");
+  }
+  if (orient.length !== n) throw new RangeError("Expected one orientation per mirror.");
+  for (let i = 0; i < n; i++) {
+    if (orient[i] !== "/" && orient[i] !== "\\") {
+      throw new RangeError("Mirror orientations must be '/' or '\\'.");
+    }
   }
 }
-function solve(level){
-  let count=0,first=null,bends=null;
-  for(let mask=0;mask<(1<<NM);mask++){
-    const o=Array.from({length:NM},(_,i)=>(mask>>i&1)?"\\":"/");
-    const r=trace(level,o);
-    if(r.hit){count++;if(!first){first=o;bends=r.bends;}}
+
+function orientationsFromMask(n, mask) {
+  const result = new Array(n);
+  for (let i = 0; i < n; i++) {
+    result[i] = mask & (1 << (n - 1 - i)) ? "\\" : "/";
   }
-  return{count,first,bends,states:1<<NM};
+  return result;
 }
-function candidate(rng){
-  const dirs=["N","E","S","W"],direction=dirs[Math.floor(rng()*4)];
-  let[dx,dy]=STEP[direction];
-  let x=dx>0?0:dx<0?W-1:Math.floor(rng()*W);
-  let y=dy>0?0:dy<0?H-1:Math.floor(rng()*H);
-  const emitter=[x,y],used=new Set([key(x,y)]),stops=[];
-  for(let i=0;i<=NM;i++){
-    const choices=[];
-    for(const sign of(i===0?[1]:[1,-1])){
-      for(let d=sign;;d+=sign){
-        const nx=x+dx*d,ny=y+dy*d;
-        if(nx<0||nx>=W||ny<0||ny>=H)break;
-        if(key(nx,ny)===key(emitter[0],emitter[1]))break;
-        if(stops.some(s=>s[0]===nx&&s[1]===ny))break;
-        if(!used.has(key(nx,ny)))choices.push(d);
+
+function orientationMask(orient, n) {
+  checkOrientations(orient, n);
+  let mask = 0;
+  for (let i = 0; i < n; i++) mask = (mask << 1) | (orient[i] === "\\" ? 1 : 0);
+  return mask;
+}
+
+function* enumerateOrientations(n) {
+  if (!Number.isInteger(n) || n < 0 || n > MAX_MIRRORS) {
+    throw new RangeError(`Mirror count must be between 0 and ${MAX_MIRRORS}.`);
+  }
+  // itertools.product(("/", "\\"), repeat=n): the last mirror varies fastest.
+  for (let mask = 0; mask < 2 ** n; mask++) yield orientationsFromMask(n, mask);
+}
+
+// Compile geometry once per exhaustive search. A generation stamp avoids allocating
+// a fresh visited-state set for each of up to 262144 assignments.
+function beamWalker(level) {
+  const { width, height, emitter, direction, target, walls, mirrors } = level;
+  const terrain = new Int32Array(width * height);
+  const seen = new Uint32Array(width * height * 4);
+  const start = emitter[1] * width + emitter[0];
+  const end = target[1] * width + target[0];
+  const initialDirection = DIRECTIONS.indexOf(direction);
+  let stamp = 0;
+
+  for (const [x, y] of walls) terrain[y * width + x] = -1;
+  mirrors.forEach(([x, y], i) => {
+    terrain[y * width + x] = 1 << (mirrors.length - 1 - i);
+  });
+
+  return function walk(mask, path = null) {
+    if (++stamp > 0xFFFFFFFF) {
+      seen.fill(0);
+      stamp = 1;
+    }
+    let [x, y] = emitter;
+    let d = initialDirection;
+    let bends = 0;
+    let length = 0;
+    let reason;
+    seen[start * 4 + d] = stamp;
+
+    while (true) {
+      x += DX[d];
+      y += DY[d];
+      if (x < 0 || y < 0 || x >= width || y >= height) {
+        reason = "edge";
+        break;
+      }
+      const cell = y * width + x;
+      const tile = terrain[cell];
+      if (tile === -1) {
+        reason = "wall";
+        break;
+      }
+
+      // Python _walk checks the arriving direction BEFORE recording the cell.
+      const state = cell * 4 + d;
+      if (seen[state] === stamp) {
+        reason = "loop";
+        break;
+      }
+      seen[state] = stamp;
+      length++;
+      if (path !== null) path.push([x, y]);
+      if (cell === end) {
+        reason = "target";
+        break;
+      }
+      if (tile > 0) {
+        // Directions are N,E,S,W = 0,1,2,3. Slash swaps 0/1 and 2/3;
+        // backslash swaps 0/3 and 1/2.
+        d ^= (mask & tile) ? 3 : 1;
+        bends++;
       }
     }
-    if(!choices.length)return null;
-    const dist=choices[Math.floor(rng()*choices.length)],sign=Math.sign(dist);
-    for(let s=0;s<Math.abs(dist);s++){x+=dx*sign;y+=dy*sign;used.add(key(x,y));}
-    stops.push([x,y]);[dx,dy]=[dy,dx];
+    return { reason, bends, length };
+  };
+}
+
+function trace(level, orient) {
+  level = checkedLevel(level);
+  const mask = orientationMask(orient, level.mirrors.length);
+  const path = [];
+  const { reason, bends } = beamWalker(level)(mask, path);
+  return { hit: reason === "target", path, bends, reason };
+}
+
+function roundHalfEven2(value) {
+  if (!Number.isFinite(value) || value === 0) return value;
+
+  // toFixed rounds the actual binary64 value, unlike Math.round(value * 100),
+  // which can introduce a second rounding error (e.g. 2.675). Exact half-cent
+  // ties representable in binary are precisely odd multiples of 1/8.
+  const magnitude = Math.abs(value);
+  const eighths = magnitude * 8;
+  if (Number.isSafeInteger(eighths) && eighths % 2 === 1 &&
+      magnitude < Number.MAX_SAFE_INTEGER / 100) {
+    const lower = Math.floor(magnitude * 100);
+    return Math.sign(value) * (lower + lower % 2) / 100;
   }
-  const target=stops.pop();
-  const mirrors=stops.slice();
-  for(let i=mirrors.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[mirrors[i],mirrors[j]]=[mirrors[j],mirrors[i]];}
-  const free=[];
-  for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++)if(!used.has(key(xx,yy)))free.push([xx,yy]);
-  if(free.length<NW)return null;
-  const walls=[];
-  for(let i=0;i<NW;i++)walls.push(free.splice(Math.floor(rng()*free.length),1)[0]);
-  return{emitter,direction,target,walls,mirrors};
+  return Number(value.toFixed(2));
 }
-function generate(seed){
-  const rng=mulberry32(seed);
-  for(let attempt=1;attempt<=2000;attempt++){
-    const level=candidate(rng);
-    if(!level)continue;
-    const proof=solve(level);
-    if(proof.count===1)return{level,proof,attempts:attempt};
-  }
-  throw new Error("no level found");
-}
-let seed=1,level,proof,attempts,orient,initial;
-const board=document.getElementById("board"),statusEl=document.getElementById("status"),
-      proofEl=document.getElementById("proof"),seedEl=document.getElementById("seedlabel");
-function load(s){
-  seed=s;({level,proof,attempts}=generate(seed));
-  const rng=mulberry32(seed*7919+13);
-  do{orient=Array.from({length:NM},()=>rng()<0.5?"/":"\\");}while(trace(level,orient).hit);
-  initial=orient.slice();
-  proofEl.style.display="none";seedEl.textContent="seed "+seed;
-  render();
-}
-function render(){
-  const r=trace(level,orient);
-  const beam=new Set(r.path.map(p=>key(p[0],p[1])));
-  const mirrorAt=new Map(level.mirrors.map((m,i)=>[key(m[0],m[1]),i]));
-  const wallAt=new Set(level.walls.map(w=>key(w[0],w[1])));
-  board.innerHTML="";
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-    const k=key(x,y);let el;
-    if(mirrorAt.has(k)){
-      el=document.createElement("button");
-      el.className="cell";el.textContent=orient[mirrorAt.get(k)];
-      el.setAttribute("aria-label","Mirror at "+x+","+y+", flip");
-      el.onclick=()=>{const i=mirrorAt.get(k);orient[i]=orient[i]==="/"? "\\":"/";render();};
-    }else{
-      el=document.createElement("div");el.className="cell";
-      if(x===level.emitter[0]&&y===level.emitter[1])el.textContent=ARROW[level.direction];
-      else if(x===level.target[0]&&y===level.target[1]){el.textContent="◎";el.classList.add("target");if(r.hit)el.classList.add("hit");}
-      else if(wallAt.has(k)){el.textContent="▦";el.classList.add("wall");}
+
+function examine(level) {
+  level = checkedLevel(level);
+  const n = level.mirrors.length;
+  const states = 2 ** n;
+  const walk = beamWalker(level);
+  const failures = new Uint32Array(level.width * level.height * 4 + 1);
+  let count = 0;
+  let first = null;
+  let bends = null;
+  let solutionPathLength = null;
+
+  for (let mask = 0; mask < states; mask++) {
+    const result = walk(mask);
+    if (result.reason === "target") {
+      count++;
+      if (first === null) {
+        first = orientationsFromMask(n, mask);
+        bends = result.bends;
+        solutionPathLength = result.length;
+      }
+    } else {
+      failures[result.length]++;
     }
-    if(beam.has(k))el.classList.add("beam");
-    board.appendChild(el);
   }
-  statusEl.textContent=r.hit?"Solved — beam reaches the target.":"Beam active ("+r.reason+")";
-  statusEl.className=r.hit?"solved":"";
+
+  // Retain failed lengths even before discovering the first solution. Loops
+  // qualify as near misses under exactly the same rule as walls and edges.
+  let nearMissCount = 0;
+  if (solutionPathLength !== null) {
+    for (let i = solutionPathLength; i < failures.length; i++) nearMissCount += failures[i];
+  }
+  const unique = count === 1;
+  const decoyRatio = states > count ? nearMissCount / (states - count) : 0;
+  let difficultyScore = null;
+  let difficultyBand = null;
+  if (unique) {
+    // Structural heuristic, not a human-calibrated difficulty measurement.
+    difficultyScore = roundHalfEven2(
+      100 * (0.75 * n + 0.25 * Math.log2(1 + nearMissCount)) / MAX_MIRRORS
+    );
+    difficultyBand = BANDS[Math.min(Math.floor(difficultyScore / 25), 3)];
+  }
+
+  return {
+    proof: { count, first, bends, states },
+    analysis: {
+      solutionCount: count, unique, mirrors: n, statesChecked: states,
+      solutionPathLength, bends, nearMissCount, decoyRatio,
+      difficultyScore, difficultyBand
+    }
+  };
 }
-document.getElementById("new").onclick=()=>load(seed+1);
-document.getElementById("reset").onclick=()=>{orient=initial.slice();render();};
-document.getElementById("show").onclick=()=>{orient=proof.first.slice();render();};
-document.getElementById("prove").onclick=()=>{
-  const p=solve(level);
-  proofEl.style.display="block";
-  proofEl.textContent=
-    "Exhaustive search over all mirror orientations\n"+
-    "states checked : "+p.states+"\n"+
-    "solutions      : "+p.count+"\n"+
-    "unique         : "+(p.count===1?"yes":"no")+"\n"+
-    "solution bends : "+p.bends+"\n"+
-    "generation     : seed "+seed+", accepted after "+attempts+" attempt(s)";
-};
-load(1);
+
+function solve(level) {
+  return examine(level).proof;
+}
+
+function analyze(level) {
+  return examine(level).analysis;
+}
+
+function hintFor(level, current = null) {
+  level = checkedLevel(level);
+  const result = {
+    ok: false, mirrorIndex: null, cell: null, orientation: null,
+    wrongCount: null, allCorrect: false, error: null
+  };
+  if (current !== null) {
+    try {
+      checkOrientations(current, level.mirrors.length);
+    } catch (error) {
+      return { ...result, error: error.message };
+    }
+  }
+
+  const { count, first } = solve(level);
+  if (count === 0) {
+    return { ...result, error: "Cannot provide a hint: the level is unsolvable" };
+  }
+  if (count !== 1) {
+    return {
+      ...result,
+      error: `Cannot provide a hint: the level has ${count} solutions; exactly one is required`
+    };
+  }
+
+  result.ok = true;
+  if (current !== null) {
+    result.wrongCount = first.reduce((sum, o, i) => sum + Number(o !== current[i]), 0);
+  }
+  if (first.length === 0 || result.wrongCount === 0) {
+    return { ...result, allCorrect: true };
+  }
+
+  // Follow the correct beam, not the player's possibly diverted beam.
+  const indices = new Map(level.mirrors.map(([x, y], i) => [key(x, y), i]));
+  for (const cell of trace(level, first).path) {
+    const i = indices.get(key(...cell));
+    if (i === undefined || (current !== null && current[i] === first[i])) continue;
+    return { ...result, mirrorIndex: i, cell, orientation: first[i] };
+  }
+  throw new Error("Unique solution did not visit every required mirror.");
+}
+
+function candidate(rng, params = PRESETS.medium) {
+  const { width, height, mirrors: n, walls: wallCount } = params;
+  if (!validDimension(width) || !validDimension(height) ||
+      !Number.isInteger(n) || n < 0 || n > MAX_MIRRORS ||
+      !Number.isInteger(wallCount) || wallCount < 0 ||
+      n + wallCount + 2 > width * height) return null;
+
+  const pick = size => Math.floor(rng() * size);
+  const inside = (x, y) => x >= 0 && y >= 0 && x < width && y < height;
+  const used = new Set();
+  const free = (x, y) => inside(x, y) && !used.has(key(x, y));
+  let d = pick(4);
+  const direction = DIRECTIONS[d];
+  let x = d === 1 ? 0 : d === 3 ? width - 1 : pick(width);
+  let y = d === 2 ? 0 : d === 0 ? height - 1 : pick(height);
+  const emitter = [x, y];
+  const mirrors = [];
+  used.add(key(x, y));
+
+  // Construct a simple route with a mirror at every turn. Reserve every beam
+  // cell, not just the turns, so subsequent walls cannot invalidate the route.
+  for (let leg = 0; leg <= n; leg++) {
+    const choices = [];
+    let xx = x;
+    let yy = y;
+    for (let distance = 1; ; distance++) {
+      xx += DX[d];
+      yy += DY[d];
+      if (!free(xx, yy)) break;
+      if (used.size + distance + (n - leg) + wallCount > width * height) break;
+      if (leg === n) {
+        choices.push([distance, d]);
+      } else {
+        for (const turn of [(d + 1) % 4, (d + 3) % 4]) {
+          if (free(xx + DX[turn], yy + DY[turn])) choices.push([distance, turn]);
+        }
+      }
+    }
+    if (!choices.length) return null;
+    const [distance, next] = choices[pick(choices.length)];
+    for (let step = 0; step < distance; step++) {
+      x += DX[d];
+      y += DY[d];
+      used.add(key(x, y));
+    }
+    if (leg < n) mirrors.push([x, y]);
+    d = next;
+  }
+
+  const target = [x, y];
+  const available = [];
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      if (free(col, row)) available.push([col, row]);
+    }
+  }
+  if (available.length < wallCount) return null;
+  const walls = [];
+  for (let i = 0; i < wallCount; i++) {
+    const j = pick(available.length);
+    walls.push(available[j]);
+    available[j] = available[available.length - 1];
+    available.pop();
+  }
+  return { width, height, emitter, direction, target, walls, mirrors };
+}
+
+function generate(seed, params = PRESETS.medium) {
+  const rng = mulberry32(seed);
+  for (let attempts = 1; attempts <= MAX_ATTEMPTS; attempts++) {
+    const level = candidate(rng, params);
+    if (level === null) continue;
+    const { proof, analysis } = examine(level);
+    if (proof.count === 1 && proof.bends >= (params.minBends ?? 0)) {
+      return { level, proof, attempts, analysis };
+    }
+  }
+  throw new Error(`Could not generate a unique level after ${MAX_ATTEMPTS} attempts.`);
+}
+
+function initialOrientations(level, seed) {
+  level = checkedLevel(level);
+  const n = level.mirrors.length;
+  if (!n) return [];
+  const rng = mulberry32(seed);
+  const states = 2 ** n;
+  const start = Math.floor(rng() * states);
+  const walk = beamWalker(level);
+  // Try the seeded assignment, its one-bit neighbors, then a bounded sample.
+  const masks = [start];
+  for (let i = 0; i < n; i++) masks.push(start ^ (1 << i));
+  for (let i = 1; i < Math.min(states, 64); i++) masks.push(start ^ i);
+  for (const mask of masks) {
+    if (walk(mask).reason !== "target") return orientationsFromMask(n, mask);
+  }
+  return orientationsFromMask(n, start);
+}
+
+// Canonical exporters never include the beam or a trailing newline.
+function levelToAscii(level, orientations = null) {
+  level = checkedLevel(level);
+  const { width, height, emitter, direction, target, walls, mirrors } = level;
+  if (orientations !== null) checkOrientations(orientations, mirrors.length);
+
+  const lines = [
+    ASCII_VERSION,
+    "; mirrors:" + mirrors.map(([x, y]) => ` ${key(x, y)}`).join("")
+  ];
+  if (orientations !== null && !mirrors.length) lines.push("; orientations: empty");
+
+  const grid = Array.from({ length: height }, () => Array(width).fill("."));
+  grid[emitter[1]][emitter[0]] = ARROWS[DIRECTIONS.indexOf(direction)];
+  grid[target[1]][target[0]] = "T";
+  for (const [x, y] of walls) grid[y][x] = "#";
+  mirrors.forEach(([x, y], i) => {
+    grid[y][x] = orientations === null ? "?" : orientations[i];
+  });
+  return lines.concat(grid.map(row => row.join(" "))).join("\n");
+}
+
+function levelToJson(level) {
+  const copy = checkedLevel(level);
+  // Python sorted(frozenset_of_tuples) compares x first, then y.
+  copy.walls.sort(([ax, ay], [bx, by]) => ax - bx || ay - by);
+  return JSON.stringify(copy, null, 2);
+}
+
+// Physical line records preserve source positions across pack segments. Only
+// the document's initial BOM is removed; it still occupies source column one.
+function asciiLines(text) {
+  const lines = [];
+  const pattern = /([^\r\n]*)(\r\n?|\n|$)/g;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    let raw = match[1];
+    const offset = lines.length === 0 && raw.startsWith("\uFEFF") ? 1 : 0;
+    if (offset) raw = raw.slice(1);
+    lines.push({ raw, line: lines.length + 1, offset, badCR: match[2] === "\r" });
+    if (!match[2]) break;
+  }
+  return lines;
+}
+
+function parseAsciiRows(lines, emptyAt = null) {
+  const issues = [];
+  const headers = new Map();
+  const walls = [];
+  const mirrors = [];
+  const mirrorCells = new Map();
+  let emitter = null;
+  let direction = null;
+  let target = null;
+  let width = null;
+  let height = 0;
+  let firstContent = null;
+  let mirrorHeader = null;
+  let emptyMarker = null;
+  let overlay = false;
+  let mixed = false;
+  let cleanGrid = true;
+
+  function issue(code, message, line = null, column = null, warning = false) {
+    issues.push({ code, message, line, column, warning, order: issues.length });
+  }
+
+  function header(body, line, column) {
+    const reserved = /^(mirrors|orientations|puzzle-verifier[ \t]+ascii)\b/i.exec(body);
+    if (!reserved) {
+      let col = column;
+      for (const ch of body) {
+        if (/[\x00-\x08\x0B-\x1F\x7F-\x9F\uFEFF]/.test(ch)) {
+          issue("unknown_character", "Forbidden control character in comment.", line, col);
+        }
+        col++;
+      }
+      return;
+    }
+
+    const keyword = reserved[1];
+    const kind = keyword.toLowerCase().startsWith("puzzle-verifier")
+      ? "version" : keyword.toLowerCase();
+    const duplicate = headers.has(kind);
+    if (duplicate) issue("duplicate_header", `Repeated ${kind} header.`, line, column);
+    headers.set(kind, (headers.get(kind) || 0) + 1);
+    if (height) issue("late_header", `${kind} header must precede the grid.`, line, column);
+
+    let pos = keyword.length;
+    while (body[pos] === " " || body[pos] === "\t") pos++;
+    if (kind === "version") {
+      const version = body.slice(pos);
+      if (!/^puzzle-verifier[ \t]+ascii$/.test(keyword) ||
+          pos === keyword.length || !/^v(0|[1-9][0-9]*)$/.test(version)) {
+        issue("bad_version_header", "Expected puzzle-verifier ascii v1.", line,
+          column + (keyword !== keyword.toLowerCase() ? 0 : pos));
+      } else if (version !== "v1") {
+        issue("unsupported_version", `Unsupported ASCII version ${version}.`, line, column + pos);
+      }
+      return;
+    }
+
+    const code = kind === "mirrors" ? "bad_mirrors_header" : "bad_orientations_header";
+    if (keyword !== kind || body[pos] !== ":") {
+      issue(code, `Expected ${kind}: header.`, line, column + (keyword !== kind ? 0 : pos));
+      return;
+    }
+    pos++;
+    while (body[pos] === " " || body[pos] === "\t") pos++;
+
+    if (kind === "orientations") {
+      if (body.slice(pos) !== "empty") {
+        issue(code, "Expected orientations: empty.", line, column + pos);
+      } else if (!duplicate && !height) {
+        emptyMarker = { line, column };
+      }
+      return;
+    }
+
+    const entries = new Map();
+    let valid = !duplicate && !height;
+    const tokens = /[^ \t]+/g;
+    tokens.lastIndex = pos;
+    let token;
+    while ((token = tokens.exec(body)) !== null) {
+      const pair = DECIMAL_PAIR.exec(token[0]);
+      const col = column + token.index;
+      if (!pair) {
+        issue(code, `Invalid mirror coordinate ${JSON.stringify(token[0])}.`, line, col);
+        valid = false;
+        continue;
+      }
+      const x = Number(pair[1]);
+      const y = Number(pair[2]);
+      if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) {
+        issue(code, "Mirror coordinate is too large.", line, col);
+        valid = false;
+        continue;
+      }
+      const id = key(x, y);
+      if (entries.has(id)) {
+        issue("duplicate_mirror", `Duplicate mirror coordinate ${id}.`, line, col);
+        valid = false;
+        continue;
+      }
+      entries.set(id, { cell: [x, y], column: col });
+    }
+    if (valid) mirrorHeader = { entries, line, column };
+  }
+
+  for (const { raw, line, offset, badCR } of lines) {
+    if (badCR) {
+      issue("bad_newline", "Unexpected carriage return; use LF or CRLF.",
+        line, offset + Array.from(raw).length + 1);
+    }
+
+    let start = 0;
+    let end = raw.length;
+    while (start < end && (raw[start] === " " || raw[start] === "\t")) start++;
+    while (end > start && (raw[end - 1] === " " || raw[end - 1] === "\t")) end--;
+    if (start === end) continue;
+
+    const column = offset + start + 1;
+    const body = raw.slice(start, end);
+    if (firstContent === null) firstContent = line;
+
+    if (body[0] === ";") {
+      let pos = 1;
+      while (body[pos] === " " || body[pos] === "\t") pos++;
+      header(body.slice(pos), line, column + pos);
+      continue;
+    }
+
+    if (body === "===") {
+      issue("unexpected_separator", "Unexpected pack separator === in a single level.",
+        line, column);
+      cleanGrid = false;
+      continue;
+    }
+
+    const y = height++;
+    if (height === MAX_DIMENSION + 1) {
+      issue("too_tall", `Grid height exceeds ${MAX_DIMENSION}.`, line, column);
+      cleanGrid = false;
+    }
+
+    let x = 0;
+    let col = column;
+    for (const ch of body) {
+      const here = col++;
+      if (ch === " " || ch === "\t") continue;
+      if (x === MAX_DIMENSION && y === 0) {
+        issue("too_wide", `Grid width exceeds ${MAX_DIMENSION}.`, line, here);
+        cleanGrid = false;
+      }
+
+      const cell = [x, y];
+      const d = ARROWS.indexOf(ch);
+      if (d !== -1) {
+        if (emitter !== null) {
+          issue("multiple_emitters", "Expected exactly one emitter; found another.",
+            line, here);
+        } else {
+          emitter = cell;
+          direction = DIRECTIONS[d];
+        }
+      } else if (ch === "T") {
+        if (target !== null) {
+          issue("multiple_targets", "Expected exactly one target; found another.",
+            line, here);
+        } else {
+          target = cell;
+        }
+      } else if (ch === "#") {
+        walls.push(cell);
+      } else if (ch === "?" || ch === "/" || ch === "\\") {
+        if (mirrors.length === MAX_MIRRORS) {
+          issue("too_many_mirrors", `Grid exceeds the limit of ${MAX_MIRRORS} mirrors.`,
+            line, here);
+        }
+        if (!mixed && mirrors.length) {
+          const first = mirrorCells.get(key(...mirrors[0]));
+          if ((first.symbol === "?") !== (ch === "?")) {
+            mixed = true;
+            issue("mixed_orientations",
+              "Mixed known and unknown mirror orientations; all orientations discarded.",
+              line, here, true);
+          }
+        }
+        mirrors.push(cell);
+        mirrorCells.set(key(x, y), { symbol: ch, line, column: here });
+      } else if (ch === "*") {
+        if (!overlay) {
+          issue("beam_overlay", "Beam overlay '*' ignored and treated as empty space.",
+            line, here, true);
+          overlay = true;
+        }
+      } else if (ch !== ".") {
+        issue("unknown_character", `Unknown grid character ${JSON.stringify(ch)}.`,
+          line, here);
+        cleanGrid = false;
+      }
+      x++;
+    }
+
+    if (width === null) {
+      width = x;
+    } else if (x !== width) {
+      issue("ragged_grid", `Row has ${x} cells; expected ${width}.`, line, column);
+      cleanGrid = false;
+    }
+  }
+
+  const origin = firstContent ?? emptyAt ?? (lines.length ? lines[0].line : 1);
+  if (!height) {
+    issue("empty_grid", "Expected a non-empty ASCII grid.", origin);
+  } else {
+    if (emitter === null) {
+      issue("missing_emitter", "Missing emitter (^, >, v or <).", origin);
+    }
+    if (target === null) {
+      issue("missing_target", "Missing target T.", origin);
+    }
+  }
+
+  let ordered = mirrors;
+  if (mirrorHeader !== null && cleanGrid && height) {
+    const { entries, line, column } = mirrorHeader;
+    for (const [id, entry] of entries) {
+      const [x, y] = entry.cell;
+      if (x >= width || y >= height) {
+        issue("mirror_out_of_bounds", `Mirror coordinate ${id} is out of bounds.`,
+          line, entry.column);
+      } else if (!mirrorCells.has(id)) {
+        issue("mirror_mismatch", `Header lists ${id}, but the grid has no mirror there.`,
+          line, entry.column);
+      }
+    }
+    for (const [id, info] of mirrorCells) {
+      if (!entries.has(id)) {
+        issue("mirror_mismatch", `Grid mirror ${id} is missing from the mirrors header.`,
+          info.line, info.column);
+      }
+    }
+    if (entries.size !== mirrors.length) {
+      issue("mirror_count_mismatch",
+        `Mirrors header lists ${entries.size} mirrors; grid contains ${mirrors.length}.`,
+        line, column);
+    }
+    ordered = Array.from(entries.values(), entry => entry.cell);
+  }
+
+  if (emptyMarker !== null && mirrors.length) {
+    issue("bad_empty_marker", "orientations: empty requires a grid with no mirrors.",
+      emptyMarker.line, emptyMarker.column);
+  }
+
+  let level = null;
+  let orientations = null;
+  if (!issues.some(item => !item.warning)) {
+    const result = validateLevelData({
+      width, height, emitter, direction, target, walls, mirrors: ordered
+    });
+    for (const message of result.errors) {
+      issue("invalid_level", message, origin);
+    }
+    level = result.level;
+    if (level !== null) {
+      if (!ordered.length) {
+        orientations = emptyMarker !== null ? [] : null;
+      } else if (!mixed && mirrorCells.get(key(...ordered[0])).symbol !== "?") {
+        orientations = ordered.map(cell => mirrorCells.get(key(...cell)).symbol);
+      }
+    }
+  }
+
+  issues.sort((a, b) =>
+    (a.line ?? Infinity) - (b.line ?? Infinity) ||
+    (a.column ?? Infinity) - (b.column ?? Infinity) ||
+    a.order - b.order
+  );
+
+  const warnings = [];
+  const errors = [];
+  for (const item of issues) {
+    let prefix = "";
+    if (item.line !== null) {
+      prefix = `Line ${item.line}`;
+      if (item.column !== null) prefix += `, column ${item.column}`;
+      prefix += ": ";
+    }
+    (item.warning ? warnings : errors).push(prefix + item.message);
+  }
+  return { level, orientations, warnings, errors };
+}
+
+function parseAscii(text) {
+  if (typeof text !== "string") {
+    return {
+      level: null, orientations: null, warnings: [],
+      errors: ["Expected ASCII level text."]
+    };
+  }
+  return parseAsciiRows(asciiLines(text));
+}
+
+function parseAsciiPack(text, onLevel = null) {
+  const levels = [];
+  const errors = [];
+  const warnings = [];
+  if (typeof text !== "string") {
+    return { levels, errors: ["Expected ASCII pack text."], warnings };
+  }
+
+  const lines = asciiLines(text);
+  let start = 0;
+  let index = 0;
+  for (let i = 0; i <= lines.length; i++) {
+    const separator = i < lines.length && /^[ \t]*===[ \t]*$/.test(lines[i].raw);
+    if (i < lines.length && !separator) continue;
+
+    index++;
+    const result = parseAsciiRows(lines.slice(start, i), start + 1);
+    for (const message of result.errors) {
+      errors.push(`Level ${index}: ${message}`);
+    }
+    for (const message of result.warnings || []) {
+      warnings.push(`Level ${index}: ${message}`);
+    }
+    if (result.level !== null) {
+      const entry = { level: result.level, orientations: result.orientations };
+      if (onLevel === null) {
+        levels.push(entry);
+      } else if (onLevel(entry, index) === false) {
+        break;
+      }
+    }
+    if (separator && lines[i].badCR) {
+      errors.push(`Line ${lines[i].line}: Unexpected carriage return after separator.`);
+    }
+    start = i + 1;
+  }
+  return { levels, errors, warnings };
+}
+
+// JSON.parse silently replaces earlier object members. Scan the original
+// spelling first, decoding each key so "width" and "w\u0069dth" compare equal.
+// An optional set collects affected top-level array indices for partial imports.
+function hasDuplicateJsonKeys(text, indices = null) {
+  if (typeof text !== "string") return false;
+  const stack = [];
+  let index = 0;
+  let duplicate = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "{") {
+      stack.push(new Set());
+    } else if (ch === "[") {
+      stack.push(null);
+    } else if (ch === "}" || ch === "]") {
+      stack.pop();
+    } else if (ch === ",") {
+      if (stack.length === 1 && stack[0] === null) index++;
+    } else if (ch === '"') {
+      const start = i;
+      while (++i < text.length) {
+        if (text[i] === "\\") {
+          i++;
+        } else if (text[i] === '"') {
+          break;
+        }
+      }
+
+      const keys = stack[stack.length - 1];
+      if (!keys || i >= text.length) continue;
+      let j = i + 1;
+      while (j < text.length && /[ \t\r\n]/.test(text[j])) j++;
+      if (text[j] !== ":") continue;
+
+      let name;
+      try {
+        name = JSON.parse(text.slice(start, i + 1));
+      } catch (error) {
+        // Syntax errors belong to JSON.parse, not the duplicate-key check.
+        continue;
+      }
+      if (keys.has(name)) {
+        if (indices === null) return true;
+        indices.add(index);
+        duplicate = true;
+      } else {
+        keys.add(name);
+      }
+    }
+  }
+  return duplicate;
+}
+
+function parseImport(text) {
+  const levels = [];
+  const errors = [];
+  const warnings = [];
+  let source = "empty";
+  const finish = () => ({ levels, errors, warnings, source });
+
+  if (typeof text !== "string") {
+    errors.push("Expected level or pack text.");
+    return finish();
+  }
+
+  if (text.length > 2 * 1024 * 1024) {
+    errors.push("Import text exceeds the 2 MiB limit.");
+    return finish();
+  }
+  const input = text.replace(/^\uFEFF/, "");
+  if (JSON_SPACE.test(input)) {
+    errors.push("Import is empty.");
+    return finish();
+  }
+
+  let capped = false;
+  function add(level, orientations, label) {
+    if (levels.length >= MAX_IMPORT_LEVELS) {
+      if (!capped) {
+        errors.push(`Import exceeds the limit of ${MAX_IMPORT_LEVELS} levels; remaining levels skipped.`);
+        capped = true;
+      }
+      return false;
+    }
+    levels.push({ level, orientations, label });
+    return true;
+  }
+
+  // Metadata is for display only. In particular, no imported solution,
+  // proof, difficulty score or analysis participates in validation.
+  function display(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    if (typeof value !== "string") return "";
+    return value.replace(/[\x00-\x1F\x7F-\x9F\u202A-\u202E\u2066-\u2069]/g, " ").trim().slice(0, 80);
+  }
+
+  function labelFor(index, data, manifest) {
+    const details = [];
+    if (manifest !== null) {
+      const name = display(manifest.name) || display(manifest.title) ||
+        display(manifest.pack_name) || display(manifest.preset);
+      if (name) details.push(name);
+      const base = display(manifest.base_seed) || display(manifest.start_seed) ||
+        display(manifest.seed);
+      if (base) details.push(`pack seed ${base}`);
+      if (!details.length) {
+        const version = display(manifest.format_version);
+        if (version) details.push(`pack v${version.replace(/^v/, "")}`);
+      }
+    }
+    if (isRecord(data) && own(data, "seed")) {
+      const seed = display(data.seed);
+      if (seed) details.push(`seed ${seed}`);
+    }
+    return `Imported ${index}` + (details.length ? ` (${details.join(", ")})` : "");
+  }
+
+  function acceptJson(data, index, manifest = null, line = null) {
+    const prefix = `Level ${index}` + (line === null ? ": " : ` (line ${line}): `);
+    let result;
+    try {
+      result = validateLevelData(data);
+    } catch (error) {
+      errors.push(prefix + "Invalid level field types.");
+      return;
+    }
+    if (result.level === null) {
+      for (const message of result.errors) errors.push(prefix + message);
+      return;
+    }
+    add(result.level, null, labelFor(index, data, manifest));
+  }
+
+  const firstChar = input.replace(/^[ \t\r\n]+/, "")[0];
+  if (firstChar === "{" || firstChar === "[") {
+    const lines = asciiLines(text).filter(row => !JSON_SPACE.test(row.raw));
+    let manifest = null;
+    if (firstChar === "{") {
+      try {
+        const first = JSON.parse(lines[0].raw);
+        if (isRecord(first) && own(first, "format_version") &&
+            !own(first, "level") && !LEVEL_FIELDS.some(field => own(first, field))) {
+          manifest = first;
+        }
+      } catch (error) {
+        // A pretty-printed single JSON object may start with just "{".
+      }
+    }
+
+    if (manifest !== null) {
+      source = "jsonl";
+      if (hasDuplicateJsonKeys(lines[0].raw)) {
+        errors.push(`Manifest (line ${lines[0].line}): Duplicate JSON key.`);
+        return finish();
+      }
+      if (lines.length === 1) {
+        errors.push("JSONL pack contains a manifest but no level records.");
+        return finish();
+      }
+      for (let i = 1; i < lines.length && !capped; i++) {
+        const { raw, line } = lines[i];
+        const prefix = `Level ${i} (line ${line}): `;
+        if (hasDuplicateJsonKeys(raw)) {
+          errors.push(prefix + "Duplicate JSON key.");
+          continue;
+        }
+        let data;
+        try {
+          data = JSON.parse(raw);
+        } catch (error) {
+          errors.push(prefix + `Invalid JSON: ${error.message}`);
+          continue;
+        }
+        acceptJson(data, i, manifest, line);
+      }
+      return finish();
+    }
+
+    source = firstChar === "[" ? "json-array" : "json";
+    let data;
+    try {
+      data = JSON.parse(input);
+    } catch (error) {
+      errors.push(`Invalid JSON: ${error.message}`);
+      return finish();
+    }
+
+    if (Array.isArray(data)) {
+      if (!data.length) {
+        errors.push("JSON array contains no levels.");
+        return finish();
+      }
+      const duplicates = new Set();
+      hasDuplicateJsonKeys(input, duplicates);
+      for (let i = 0; i < data.length && !capped; i++) {
+        if (duplicates.has(i)) {
+          errors.push(`Level ${i + 1}: Duplicate JSON key.`);
+          continue;
+        }
+        acceptJson(data[i], i + 1);
+      }
+    } else if (hasDuplicateJsonKeys(input)) {
+      errors.push("Level 1: Duplicate JSON key.");
+    } else {
+      acceptJson(data, 1);
+    }
+    return finish();
+  }
+
+  const pack = asciiLines(text).some(row => /^[ \t]*===[ \t]*$/.test(row.raw));
+  if (pack) {
+    source = "ascii-pack";
+    const result = parseAsciiPack(text, ({ level, orientations }, index) =>
+      add(level, orientations, `Imported ${index}`)
+    );
+    for (const message of result.errors) errors.push(message);
+    for (const message of result.warnings || []) warnings.push(message);
+  } else {
+    source = "ascii";
+    const result = parseAscii(text);
+    for (const message of result.errors) errors.push(`Level 1: ${message}`);
+    for (const message of result.warnings || []) warnings.push(`Level 1: ${message}`);
+    if (result.level !== null) {
+      add(result.level, result.orientations, "Imported 1");
+    }
+  }
+  return finish();
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    PRESETS,
+    mulberry32,
+    key,
+    trace,
+    enumerateOrientations,
+    solve,
+    analyze,
+    roundHalfEven2,
+    hintFor,
+    candidate,
+    generate,
+    initialOrientations,
+    validateLevelData,
+    parseAscii,
+    parseAsciiPack,
+    hasDuplicateJsonKeys,
+    parseImport,
+    levelToAscii,
+    levelToJson
+  };
+}
+
+if (typeof document !== "undefined") {
+  const $ = id => document.getElementById(id);
+  const board = $("board");
+  const surface = $("surface");
+  const preset = $("preset");
+  const seedInput = $("seed");
+  const transferText = $("importText");
+  const arrows = {N:"▲", E:"▶", S:"▼", W:"◀"};
+  const directions = {N:"north", E:"east", S:"south", W:"west"};
+  const number = value => value == null ? "n/a" : Number(value).toLocaleString("en-US");
+  const errorText = error => error instanceof Error ? error.message : String(error);
+  const solutionCount = count => `${number(count)} solution${count === 1 ? "" : "s"}`;
+
+  let state = null;
+  let generatedState = null;
+  let importedLevels = [];
+  let fileRevision = 0;
+  let tiles = new Map();
+  let mirrorButtons = [];
+  let targetTile = null;
+
+  for (const [name, params] of Object.entries(PRESETS)) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = `${params.label} · ${params.width}×${params.height}`;
+    preset.appendChild(option);
+  }
+  preset.value = "medium";
+
+  function message(text = "", kind = "") {
+    $("message").textContent = text;
+    $("message").className = kind;
+  }
+
+  function reportImport(text, errors = []) {
+    $("importResult").textContent = text;
+    const list = $("importErrors");
+    list.replaceChildren();
+    for (const error of errors.slice(0, 100)) {
+      const item = document.createElement("li");
+      item.textContent = String(error);
+      list.appendChild(item);
+    }
+    if (errors.length > 100) {
+      const item = document.createElement("li");
+      item.textContent = `…and ${errors.length - 100} more diagnostics omitted.`;
+      list.appendChild(item);
+    }
+  }
+
+  function buildBoard() {
+    const {level} = state;
+    const {width, height} = level;
+    const mirrorAt = new Map(level.mirrors.map(([x,y], i) => [key(x,y), i]));
+    const walls = new Set(level.walls.map(([x,y]) => key(x,y)));
+    const emitter = key(...level.emitter);
+    const target = key(...level.target);
+    const fragment = document.createDocumentFragment();
+    tiles = new Map();
+    mirrorButtons = [];
+    board.style.gridTemplateColumns = `repeat(${width}, minmax(0, 1fr))`;
+    board.style.setProperty("--cols", width);
+    board.setAttribute("aria-label", `Puzzle board, ${width} columns by ${height} rows`);
+    surface.style.maxWidth = `${Math.min(500, width * 80, 500 * width / height)}px`;
+    surface.style.minWidth = `${width * 24}px`;
+    $("ray").setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const k = key(x,y);
+        const index = mirrorAt.get(k);
+        const cell = document.createElement(index !== undefined ? "button" : "div");
+        const glyph = document.createElement("span");
+        const location = `row ${y + 1}, column ${x + 1}`;
+        glyph.setAttribute("aria-hidden", "true");
+        cell.className = "cell";
+        cell.appendChild(glyph);
+        if (index !== undefined) {
+          cell.type = "button";
+          cell.classList.add("mirror");
+          cell.addEventListener("click", () => {
+            state.orient[index] = state.orient[index] === "/" ? "\\" : "/";
+            state.hintIndex = null;
+            render();
+          });
+          mirrorButtons[index] = cell;
+        } else if (k === emitter) {
+          glyph.textContent = arrows[level.direction];
+          cell.classList.add("emitter");
+          cell.setAttribute("role", "img");
+          cell.setAttribute("aria-label", `Emitter pointing ${directions[level.direction]}, ${location}`);
+        } else if (k === target) {
+          glyph.textContent = "◎";
+          cell.classList.add("target");
+          cell.setAttribute("role", "img");
+          cell.setAttribute("aria-label", `Target, ${location}`);
+          targetTile = cell;
+        } else if (walls.has(k)) {
+          cell.classList.add("wall");
+          cell.setAttribute("role", "img");
+          cell.setAttribute("aria-label", `Wall, ${location}`);
+        } else {
+          cell.setAttribute("aria-hidden", "true");
+        }
+        tiles.set(k, cell);
+        fragment.appendChild(cell);
+      }
+    }
+    board.replaceChildren(fragment);
+    surface.parentElement.scrollLeft = 0;
+  }
+
+  function render(note = "", kind = "") {
+    const {level, orient, hintIndex} = state;
+    const result = trace(level, orient);
+    const beam = new Set(result.path.map(([x,y]) => key(x,y)));
+    for (const [k, cell] of tiles) cell.classList.toggle("beam", beam.has(k));
+    mirrorButtons.forEach((button, i) => {
+      const [x,y] = level.mirrors[i];
+      const name = orient[i] === "/" ? "forward slash" : "backslash";
+      const hinted = i === hintIndex;
+      button.firstElementChild.textContent = orient[i];
+      button.classList.toggle("hint", hinted);
+      button.setAttribute("aria-label",
+        `Mirror ${i + 1}, row ${y + 1}, column ${x + 1}, ${name}. ` +
+        (hinted ? "Hinted mirror. " : "") + "Activate to flip.");
+    });
+    const points = [level.emitter, ...result.path]
+      .map(([x,y]) => `${x + 0.5},${y + 0.5}`).join(" ");
+    $("rayLine").setAttribute("points", points);
+    targetTile.classList.toggle("hit", result.hit);
+    surface.classList.toggle("solved", result.hit);
+    $("status").classList.toggle("solved", result.hit);
+    const descriptions = {
+      target:"Solved — the beam reaches the target.",
+      edge:"Beam active — exits the board.",
+      wall:"Beam blocked — hits a wall.",
+      loop:"Beam trapped — repeats in a loop."
+    };
+    $("beamState").textContent = descriptions[result.reason] || "Beam active.";
+    message(note, kind);
+  }
+
+  function updateAnalysis() {
+    const {level, analysis: a, proof: p} = state;
+    const unique = p.count === 1;
+    $("score").textContent = unique ? Number(a.difficultyScore).toFixed(2) : "n/a";
+    $("band").textContent = unique ? a.difficultyBand : solutionCount(p.count);
+    $("nearMisses").textContent = unique ? number(a.nearMissCount) : "n/a";
+    $("pathLength").textContent = unique ? number(a.solutionPathLength) : "n/a";
+    $("bends").textContent = unique ? number(a.bends) : "n/a";
+    $("statesChecked").textContent = number(a.statesChecked);
+    const verdict = $("verificationResult");
+    verdict.textContent = unique ? "✓ Proven unique" :
+      p.count === 0 ? "No solution" : `${solutionCount(p.count)} · Not unique`;
+    verdict.className = unique ? "unique" : p.count === 0 ? "none" : "";
+    const lines = [
+      "Exhaustive orientation search",
+      `Mirrors        : ${level.mirrors.length}`,
+      `States checked : ${number(p.states)} (2^${level.mirrors.length})`,
+      `Solutions      : ${number(p.count)}`,
+      `Unique         : ${unique ? "yes" : "no"}`,
+      `Solution bends : ${unique ? number(p.bends) : "n/a"}`,
+      "",
+      unique ? "Exactly one configuration reaches the target." :
+        p.count === 0 ? "No configuration reaches the target." :
+        "Multiple configurations reach the target.",
+      "",
+      state.mode === "generated"
+        ? `Seed ${state.seed} · accepted after ${number(state.attempts)} attempt(s).`
+        : "Recomputed locally from the imported board."
+    ];
+    $("proof").textContent = lines.join("\n");
+    $("proof").hidden = true;
+    $("prove").setAttribute("aria-expanded", "false");
+  }
+
+  function activate(nextState) {
+    state = nextState;
+    state.hintIndex = null;
+    const imported = state.mode === "imported";
+    const {level} = state;
+    $("generatedControls").hidden = imported;
+    $("importedControls").hidden = !imported;
+    $("dimensions").textContent =
+      `${level.width} × ${level.height} · ${level.mirrors.length} mirror${level.mirrors.length === 1 ? "" : "s"}`;
+    if (imported) {
+      const position = `Imported ${state.index + 1} / ${importedLevels.length}`;
+      $("seedlabel").textContent = position;
+      $("packPosition").textContent = position;
+      $("packLabel").textContent = importedLevels[state.index].label || `Imported ${state.index + 1}`;
+      $("prev").disabled = state.index === 0;
+      $("next").disabled = state.index === importedLevels.length - 1;
+    } else {
+      preset.value = state.preset;
+      seedInput.value = String(state.seed);
+      $("seedlabel").textContent = `${PRESETS[state.preset].label} · Seed ${state.seed}`;
+    }
+    seedInput.removeAttribute("aria-invalid");
+    $("badge").textContent = imported
+      ? (state.proof.count === 1 ? "Imported · Proven unique"
+        : state.proof.count === 0 ? "Imported · No solution"
+        : `Imported · ${state.proof.count} solutions`)
+      : "✓ Generated + proven unique";
+    buildBoard();
+    updateAnalysis();
+    render();
+  }
+
+  function loadGenerated(seed, name) {
+    try {
+      const result = generate(seed, PRESETS[name]);
+      const initial = Array.from(initialOrientations(result.level, seed));
+      generatedState = {
+        mode:"generated", seed, preset:name, ...result,
+        initial, orient:initial.slice(), hintIndex:null
+      };
+      activate(generatedState);
+    } catch (error) {
+      if (generatedState) preset.value = generatedState.preset;
+      if (!state) $("beamState").textContent = "Unable to generate a puzzle.";
+      message(`Generation failed: ${errorText(error)}. Try another seed.`, "error");
+    }
+  }
+
+  function loadImported(index, levels = importedLevels) {
+    if (index < 0 || index >= levels.length) return false;
+    try {
+      if (state && state.mode === "imported" && importedLevels[state.index]) {
+        importedLevels[state.index].progress = state.orient.slice();
+      }
+      const entry = levels[index];
+      const level = entry.level;
+      if (!entry.cachedProof) {
+        entry.cachedProof = solve(level);
+        entry.cachedAnalysis = analyze(level);
+      }
+      const proof = entry.cachedProof;
+      const analysis = entry.cachedAnalysis;
+      const initial = entry.orientations != null
+        ? Array.from(entry.orientations)
+        : Array.from(initialOrientations(level, index + 1));
+      importedLevels = levels;
+      activate({
+        mode:"imported", index, level, proof, analysis,
+        initial, orient:(entry.progress || initial).slice(), hintIndex:null
+      });
+      return true;
+    } catch (error) {
+      const detail = `Imported level ${index + 1}: ${errorText(error)}`;
+      message(detail, "error");
+      reportImport("Could not verify this level.", [detail]);
+      return false;
+    }
+  }
+
+  $("seedForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const text = seedInput.value.trim();
+    const seed = Number(text);
+    if (!/^\d+$/.test(text) || !Number.isSafeInteger(seed) || seed > 4294967295) {
+      seedInput.setAttribute("aria-invalid", "true");
+      message("Enter a whole number from 0 to 4294967295.", "error");
+      seedInput.focus();
+      return;
+    }
+    loadGenerated(seed, preset.value);
+  });
+
+  seedInput.addEventListener("input", () => {
+    seedInput.removeAttribute("aria-invalid");
+  });
+
+  preset.addEventListener("change", () => {
+    loadGenerated(generatedState ? generatedState.seed : 1, preset.value);
+  });
+
+  $("new").addEventListener("click", () => {
+    const seed = generatedState ? (generatedState.seed + 1) >>> 0 : 1;
+    loadGenerated(seed, preset.value);
+  });
+
+  $("hint").addEventListener("click", () => {
+    if (!state) return;
+    const hint = hintFor(state.level, state.orient);
+    state.hintIndex = null;
+    if (!hint.ok) {
+      render(hint.error || "Hints require a uniquely solvable level.", "error");
+      return;
+    }
+    if (hint.allCorrect) {
+      render("All mirrors are already correct.", "hint-message");
+      return;
+    }
+    state.hintIndex = hint.mirrorIndex;
+    const [x,y] = hint.cell;
+    const remaining = `${hint.wrongCount} mirror${hint.wrongCount === 1 ? "" : "s"} incorrectly oriented`;
+    render(
+      `Hint: Set mirror ${hint.mirrorIndex + 1} at row ${y + 1}, column ${x + 1} to ` +
+      `${hint.orientation === "/" ? "forward slash (/)" : "backslash (\\)"}. ` +
+      `${remaining}.`,
+      "hint-message"
+    );
+  });
+
+  $("show").addEventListener("click", () => {
+    if (!state) return;
+    const {proof} = state;
+    state.hintIndex = null;
+    if (proof.count !== 1 || proof.first == null) {
+      render(
+        proof.count === 0
+          ? "This level has no solution to show."
+          : "This level has multiple solutions. Show solution requires a unique solution.",
+        "error"
+      );
+      return;
+    }
+    state.orient = Array.from(proof.first);
+    render("Showing the unique solution. Reset mirrors to try again.");
+  });
+
+  $("reset").addEventListener("click", () => {
+    if (!state) return;
+    state.orient = state.initial.slice();
+    state.hintIndex = null;
+    render("Mirrors reset to their starting orientations.");
+  });
+
+  $("prove").addEventListener("click", () => {
+    if (!state) return;
+    const panel = $("proof");
+    panel.hidden = !panel.hidden;
+    $("prove").setAttribute("aria-expanded", String(!panel.hidden));
+  });
+
+  $("prev").addEventListener("click", () => {
+    if (state && state.mode === "imported") loadImported(state.index - 1);
+  });
+
+  $("next").addEventListener("click", () => {
+    if (state && state.mode === "imported") loadImported(state.index + 1);
+  });
+
+  $("back").addEventListener("click", () => {
+    if (generatedState) {
+      activate(generatedState);
+    } else {
+      loadGenerated(1, "medium");
+    }
+  });
+
+  $("importBtn").addEventListener("click", () => {
+    fileRevision++;
+    try {
+      const {levels, errors, warnings, source} = parseImport(transferText.value);
+      if (!levels.length) {
+        reportImport("No valid levels found. The current puzzle is unchanged.", errors);
+        return;
+      }
+      if (!loadImported(0, levels)) return;
+      const count = levels.length;
+      reportImport(
+        `Imported ${number(count)} level${count === 1 ? "" : "s"} from ${source}. ` +
+        (errors.length
+          ? `${number(errors.length)} import error${errors.length === 1 ? "" : "s"} listed below.`
+          : "Levels are validated on import; proof and difficulty are recomputed as each level opens."),
+        [...errors, ...(warnings || []).map(w => `Warning: ${w}`)]
+      );
+    } catch (error) {
+      reportImport("Import failed.", [errorText(error)]);
+    }
+  });
+
+  transferText.addEventListener("input", () => {
+    fileRevision++;
+    reportImport("");
+  });
+
+  $("importFile").addEventListener("change", async event => {
+    const input = event.currentTarget;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      reportImport(`Could not read ${file.name}.`, ["File exceeds the 2 MiB import limit."]);
+      input.value = "";
+      return;
+    }
+    const revision = ++fileRevision;
+    input.value = "";
+    $("importBtn").disabled = true;
+    reportImport(`Reading ${file.name}…`);
+    try {
+      const text = await file.text();
+      if (revision !== fileRevision) return;
+      transferText.value = text;
+      reportImport(`Loaded ${file.name}. Select Import to verify and play.`);
+    } catch (error) {
+      if (revision !== fileRevision) return;
+      reportImport(`Could not read ${file.name}.`, [errorText(error)]);
+    } finally {
+      if (revision === fileRevision) $("importBtn").disabled = false;
+    }
+  });
+
+  $("exportAscii").addEventListener("click", () => {
+    if (!state) return;
+    fileRevision++;
+    try {
+      transferText.value = levelToAscii(state.level, state.orient);
+      reportImport("Exported ASCII with current mirror orientations. Copy the text above.");
+    } catch (error) {
+      reportImport("ASCII export failed.", [errorText(error)]);
+    }
+  });
+
+  $("exportJson").addEventListener("click", () => {
+    if (!state) return;
+    fileRevision++;
+    try {
+      transferText.value = levelToJson(state.level);
+      reportImport("Exported the bare level as JSON. Copy the text above.");
+    } catch (error) {
+      reportImport("JSON export failed.", [errorText(error)]);
+    }
+  });
+
+  loadGenerated(1, "medium");
+}
 </script>
 </body>
 </html>
